@@ -1,9 +1,13 @@
-# Dominios de anuncios que la app no va a cargar. Una direccion por linea.
+# Direcciones de anuncios que la app no va a cargar.
+# Formato:   direccion-del-anuncio | pagina-donde-se-bloquea
+# Si no pones la parte de "| pagina", se bloquea en todas las paginas.
 # Las lineas que empiezan con # son comentarios.
-# Si un canal deja de reproducir, prueba borrando lineas de aqui.
-doubleclick.net
-googlesyndication.com
-googleadservices.com
-googletagservices.com
-imasdk.googleapis.com
-adservice.google.com
+# Si un canal deja de reproducir, borra o comenta (con #) sus lineas.
+
+# Solo en el reproductor de T13 y Mega (rudo.video). TVN (mdstrm.com) queda intacto.
+doubleclick.net | rudo.video
+googlesyndication.com | rudo.video
+googleadservices.com | rudo.video
+googletagservices.com | rudo.video
+imasdk.googleapis.com | rudo.video
+adservice.google.com | rudo.video

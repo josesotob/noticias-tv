@@ -59,10 +59,13 @@ public class MainActivity extends Activity {
 
     // Script que intenta activar el sonido del video
     private String unmuteJs = "";
+    private String fullscreenJs = "";
     private int pageToken = 0;
 
     // Dominios de anuncios que no se cargan (archivo assets/blocklist.txt)
     private final List<String> blockedHosts = new ArrayList<String>();
+    private final List<String> blockedScopes = new ArrayList<String>();
+    private volatile String pageHost = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,10 +73,21 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("nc", MODE_PRIVATE);
         unmuteJs = readAsset("unmute.js");
+        fullscreenJs = readAsset("fullscreen.js");
         String[] lines = readAsset("blocklist.txt").split("\n");
         for (int i = 0; i < lines.length; i++) {
             String ln = lines[i].trim().toLowerCase();
-            if (ln.length() > 0 && !ln.startsWith("#")) blockedHosts.add(ln);
+            if (ln.length() == 0 || ln.startsWith("#")) continue;
+            String scope = "";
+            int bar = ln.indexOf('|');
+            if (bar >= 0) {
+                scope = ln.substring(bar + 1).trim();
+                ln = ln.substring(0, bar).trim();
+            }
+            if (ln.length() > 0) {
+                blockedHosts.add(ln);
+                blockedScopes.add(scope);
+            }
         }
 
         root = new FrameLayout(this);
@@ -134,6 +148,13 @@ public class MainActivity extends Activity {
                 super.onPageStarted(v, url, favicon);
                 lastPageStart = SystemClock.uptimeMillis();
                 pageToken++;
+                String ph = null;
+                try {
+                    ph = Uri.parse(url).getHost();
+                } catch (Exception ex) {
+                    // sin direccion
+                }
+                pageHost = (ph == null) ? "" : ph.toLowerCase();
                 boolean wasMenu = onMenu;
                 onMenu = url != null && url.startsWith("file:");
                 // Si venimos del menu y vamos a un canal, lo recordamos para la proxima vez
@@ -159,6 +180,20 @@ public class MainActivity extends Activity {
                             if (tok == pageToken && !onMenu) runUnmute();
                         }
                     }, delays[i]);
+                }
+                // En la pagina de Chilevision: mostrar solo el reproductor, a pantalla completa
+                if (pageHost.equals("chilevision.cl") || pageHost.endsWith(".chilevision.cl")) {
+                    int[] fsDelays = {2000, 4000, 7000, 11000, 16000, 24000};
+                    for (int j = 0; j < fsDelays.length; j++) {
+                        handler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (tok == pageToken && !onMenu && fullscreenJs.length() > 0) {
+                                    web.evaluateJavascript(fullscreenJs, null);
+                                }
+                            }
+                        }, fsDelays[j]);
+                    }
                 }
             }
 
@@ -202,9 +237,14 @@ public class MainActivity extends Activity {
     }
 
     private boolean isBlocked(String host) {
+        String ph = pageHost;
         for (int i = 0; i < blockedHosts.size(); i++) {
             String b = blockedHosts.get(i);
-            if (host.equals(b) || host.endsWith("." + b)) return true;
+            String sc = blockedScopes.get(i);
+            boolean match = host.equals(b) || host.endsWith("." + b);
+            if (!match) continue;
+            // sin pagina indicada: vale siempre; con pagina: solo si estamos en esa pagina
+            if (sc.length() == 0 || ph.equals(sc) || ph.endsWith("." + sc)) return true;
         }
         return false;
     }

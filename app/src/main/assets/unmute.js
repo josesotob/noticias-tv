@@ -3,6 +3,21 @@
   var skipped = false;
   var reUnmute = /activar\s+(el\s+)?(sonido|audio)|unmute|toca para activar/i;
   var reSkip = /(omitir|saltar)\s+(el\s+)?(anuncio|publicidad|aviso)|skip\s+ad/i;
+
+  function textOf(el) {
+    return (el.innerText || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+  }
+
+  // true si algun hijo directo tambien coincide: asi se elige siempre el elemento mas interno
+  function childMatches(el, re) {
+    var c = el.children;
+    for (var i = 0; i < c.length; i++) {
+      var t = textOf(c[i]);
+      if (t.length < 60 && re.test(t)) return true;
+    }
+    return false;
+  }
+
   function un(d) {
     try {
       var m = d.querySelectorAll('video,audio');
@@ -12,16 +27,16 @@
           if (m[i].volume === 0) m[i].volume = 1;
         } catch (e) {}
       }
-      var all = d.querySelectorAll('button,div,span,a');
+      var all = d.querySelectorAll('button,div,span,a,i,svg');
       for (var k = 0; k < all.length; k++) {
         if (unmuted && skipped) break;
         var el = all[k];
-        var t = (el.innerText || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+        var t = textOf(el);
         if (t.length >= 60) continue;
-        if (!unmuted && reUnmute.test(t)) {
+        if (!unmuted && reUnmute.test(t) && !childMatches(el, reUnmute)) {
           el.click();
           unmuted = true;
-        } else if (!skipped && reSkip.test(t)) {
+        } else if (!skipped && reSkip.test(t) && !childMatches(el, reSkip)) {
           el.click();
           skipped = true;
         }
