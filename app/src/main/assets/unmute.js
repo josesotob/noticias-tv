@@ -1,5 +1,8 @@
 (function () {
-  var clicked = false;
+  var unmuted = false;
+  var skipped = false;
+  var reUnmute = /activar\s+(el\s+)?(sonido|audio)|unmute|toca para activar/i;
+  var reSkip = /(omitir|saltar)\s+(el\s+)?(anuncio|publicidad|aviso)|skip\s+ad/i;
   function un(d) {
     try {
       var m = d.querySelectorAll('video,audio');
@@ -9,16 +12,18 @@
           if (m[i].volume === 0) m[i].volume = 1;
         } catch (e) {}
       }
-      if (!clicked) {
-        var all = d.querySelectorAll('button,div,span,a');
-        for (var k = 0; k < all.length; k++) {
-          var el = all[k];
-          var t = (el.innerText || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
-          if (t.length < 60 && /activar\s+(el\s+)?(sonido|audio)|unmute|toca para activar/i.test(t)) {
-            el.click();
-            clicked = true;
-            break;
-          }
+      var all = d.querySelectorAll('button,div,span,a');
+      for (var k = 0; k < all.length; k++) {
+        if (unmuted && skipped) break;
+        var el = all[k];
+        var t = (el.innerText || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+        if (t.length >= 60) continue;
+        if (!unmuted && reUnmute.test(t)) {
+          el.click();
+          unmuted = true;
+        } else if (!skipped && reSkip.test(t)) {
+          el.click();
+          skipped = true;
         }
       }
       var f = d.querySelectorAll('iframe');

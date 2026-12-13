@@ -42,11 +42,12 @@ public class MainActivity extends Activity {
     private float cx = 0;
     private float cy = 0;
     private boolean cursorInit = false;
+    private boolean cursorMode = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable hideCursor = new Runnable() {
         @Override
         public void run() {
-            if (cursor != null) cursor.setVisibility(View.INVISIBLE);
+            if (cursor != null && !cursorMode) cursor.setVisibility(View.INVISIBLE);
         }
     };
 
@@ -111,7 +112,8 @@ public class MainActivity extends Activity {
                     prefs.edit().putString("last", url).apply();
                     showHintOnce();
                 }
-                if (onMenu) cursor.setVisibility(View.INVISIBLE);
+                cursorMode = false;
+                cursor.setVisibility(View.INVISIBLE);
             }
 
             @Override
@@ -120,7 +122,7 @@ public class MainActivity extends Activity {
                 if (onMenu) return;
                 // Intentar activar el sonido varias veces mientras carga el reproductor
                 final int tok = pageToken;
-                int[] delays = {1500, 4000, 8000, 14000, 22000, 35000};
+                int[] delays = {1500, 4000, 6000, 8000, 10000, 12000, 15000, 20000, 28000, 40000};
                 for (int i = 0; i < delays.length; i++) {
                     handler.postDelayed(new Runnable() {
                         @Override
@@ -197,7 +199,7 @@ public class MainActivity extends Activity {
         if (n < 4) {
             prefs.edit().putInt("hints", n + 1).apply();
             Toast.makeText(this,
-                    "Flechas: mover el puntero  -  OK: tocar  -  Atras: volver a los canales",
+                    "OK: activar sonido  -  Play/Pausa: puntero  -  Atras: volver a los canales",
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -206,6 +208,7 @@ public class MainActivity extends Activity {
         String last = prefs.getString("last", "");
         String u = MENU + "?last=" + Uri.encode(last);
         if (err != null) u += "&err=" + Uri.encode(err);
+        cursorMode = false;
         cursor.setVisibility(View.INVISIBLE);
         web.loadUrl(u);
     }
@@ -274,9 +277,23 @@ public class MainActivity extends Activity {
             return true;
         }
         if (!onMenu) {
-            // En un canal: las flechas mueven el puntero
-            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
-                    || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            // Play/Pausa del control: enciende o apaga el puntero
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY
+                    || k == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                if (e.getAction() == KeyEvent.ACTION_UP) {
+                    cursorMode = !cursorMode;
+                    if (cursorMode) {
+                        ensureCursor();
+                        showCursorAt();
+                    } else {
+                        cursor.setVisibility(View.INVISIBLE);
+                    }
+                }
+                return true;
+            }
+            // Con el puntero encendido, las flechas lo mueven
+            if (cursorMode && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                    || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) {
                     int step = 30 + Math.min(e.getRepeatCount(), 20) * 8;
                     int dx = 0;
@@ -289,14 +306,16 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
-            // OK: activar sonido y tocar donde esta el puntero
+            // OK: activar sonido (y, con el puntero encendido, tocar donde esta)
             if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
                 if (e.getAction() == KeyEvent.ACTION_UP
                         && SystemClock.uptimeMillis() - lastPageStart > 1500) {
-                    ensureCursor();
-                    showCursorAt();
                     runUnmute();
-                    tapAt(customView != null ? customView : web, cx, cy);
+                    if (cursorMode) {
+                        ensureCursor();
+                        showCursorAt();
+                        tapAt(customView != null ? customView : web, cx, cy);
+                    }
                 }
                 return true;
             }
