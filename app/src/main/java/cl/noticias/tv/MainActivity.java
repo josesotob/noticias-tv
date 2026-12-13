@@ -3,8 +3,11 @@ package cl.noticias.tv;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -16,6 +19,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 public class MainActivity extends Activity {
 
@@ -29,11 +36,30 @@ public class MainActivity extends Activity {
     private boolean onMenu = true;
     private long lastPageStart = 0;
 
+    // Puntero (como un mouse) para manejar los reproductores con el control remoto
+    private View cursor;
+    private int cursorSize = 40;
+    private float cx = 0;
+    private float cy = 0;
+    private boolean cursorInit = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable hideCursor = new Runnable() {
+        @Override
+        public void run() {
+            if (cursor != null) cursor.setVisibility(View.INVISIBLE);
+        }
+    };
+
+    // Script que intenta activar el sonido del video
+    private String unmuteJs = "";
+    private int pageToken = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("nc", MODE_PRIVATE);
+        unmuteJs = readAsset("unmute.js");
 
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -43,6 +69,18 @@ public class MainActivity extends Activity {
         web.setFocusableInTouchMode(true);
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        float density = getResources().getDisplayMetrics().density;
+        cursorSize = (int) (30 * density);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setColor(0xCCFFFFFF);
+        gd.setStroke((int) (3 * density), 0xFFE0242A);
+        cursor = new View(this);
+        cursor.setBackground(gd);
+        cursor.setVisibility(View.INVISIBLE);
+        root.addView(cursor, new FrameLayout.LayoutParams(cursorSize, cursorSize));
+
         setContentView(root);
 
         WebSettings s = web.getSettings();
@@ -65,11 +103,31 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView v, String url, Bitmap favicon) {
                 super.onPageStarted(v, url, favicon);
                 lastPageStart = SystemClock.uptimeMillis();
+                pageToken++;
                 boolean wasMenu = onMenu;
                 onMenu = url != null && url.startsWith("file:");
                 // Si venimos del menu y vamos a un canal, lo recordamos para la proxima vez
                 if (wasMenu && !onMenu && url != null && url.startsWith("http")) {
                     prefs.edit().putString("last", url).apply();
+                    showHintOnce();
+                }
+                if (onMenu) cursor.setVisibility(View.INVISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                super.onPageFinished(v, url);
+                if (onMenu) return;
+                // Intentar activar el sonido varias veces mientras carga el reproductor
+                final int tok = pageToken;
+                int[] delays = {1500, 4000, 8000, 14000, 22000, 35000};
+                for (int i = 0; i < delays.length; i++) {
+                    handler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (tok == pageToken && !onMenu) runUnmute();
+                        }
+                    }, delays[i]);
                 }
             }
 
@@ -95,6 +153,7 @@ public class MainActivity extends Activity {
                 root.addView(view, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 web.setVisibility(View.GONE);
+                cursor.bringToFront();
             }
 
             @Override
@@ -111,10 +170,43 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String readAsset(String name) {
+        try {
+            InputStream in = getAssets().open(name);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bo.write(buf, 0, n);
+            }
+            in.close();
+            return bo.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void runUnmute() {
+        if (unmuteJs.length() > 0 && web != null) {
+            web.evaluateJavascript(unmuteJs, null);
+        }
+    }
+
+    private void showHintOnce() {
+        int n = prefs.getInt("hints", 0);
+        if (n < 4) {
+            prefs.edit().putInt("hints", n + 1).apply();
+            Toast.makeText(this,
+                    "Flechas: mover el puntero  -  OK: tocar  -  Atras: volver a los canales",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void loadMenu(String err) {
         String last = prefs.getString("last", "");
         String u = MENU + "?last=" + Uri.encode(last);
         if (err != null) u += "&err=" + Uri.encode(err);
+        cursor.setVisibility(View.INVISIBLE);
         web.loadUrl(u);
     }
 
@@ -127,14 +219,45 @@ public class MainActivity extends Activity {
         customCb = null;
     }
 
-    private void tap(View v) {
+    private void ensureCursor() {
+        if (!cursorInit) {
+            cx = root.getWidth() / 2f;
+            cy = root.getHeight() / 2f;
+            cursorInit = true;
+        }
+    }
+
+    private void showCursorAt() {
+        cursor.setX(cx - cursorSize / 2f);
+        cursor.setY(cy - cursorSize / 2f);
+        cursor.setVisibility(View.VISIBLE);
+        cursor.bringToFront();
+        handler.removeCallbacks(hideCursor);
+        handler.postDelayed(hideCursor, 5000);
+    }
+
+    private void moveCursor(int dx, int dy) {
+        ensureCursor();
+        int w = root.getWidth();
+        int h = root.getHeight();
+        float nx = Math.max(0, Math.min(w - 1, cx + dx));
+        float ny = Math.max(0, Math.min(h - 1, cy + dy));
+        boolean stuckY = (ny == cy);
+        cx = nx;
+        cy = ny;
+        showCursorAt();
+        // Si el puntero ya esta en el borde de arriba/abajo, desplazar la pagina
+        if (dy != 0 && stuckY && customView == null) {
+            web.scrollBy(0, dy * 6);
+        }
+    }
+
+    private void tapAt(View v, float x, float y) {
         long t = SystemClock.uptimeMillis();
-        float x = v.getWidth() / 2f;
-        float y = v.getHeight() / 2f;
         MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
         v.dispatchTouchEvent(down);
         down.recycle();
-        MotionEvent up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(t, t + 80, MotionEvent.ACTION_UP, x, y, 0);
         v.dispatchTouchEvent(up);
         up.recycle();
     }
@@ -150,13 +273,33 @@ public class MainActivity extends Activity {
             }
             return true;
         }
-        // En un canal, OK = tocar el centro de la pantalla (play / sonido / mostrar controles)
-        if ((k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) && !onMenu) {
-            if (e.getAction() == KeyEvent.ACTION_UP
-                    && SystemClock.uptimeMillis() - lastPageStart > 1500) {
-                tap(customView != null ? customView : web);
+        if (!onMenu) {
+            // En un canal: las flechas mueven el puntero
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                    || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    int step = 30 + Math.min(e.getRepeatCount(), 20) * 8;
+                    int dx = 0;
+                    int dy = 0;
+                    if (k == KeyEvent.KEYCODE_DPAD_LEFT) dx = -step;
+                    if (k == KeyEvent.KEYCODE_DPAD_RIGHT) dx = step;
+                    if (k == KeyEvent.KEYCODE_DPAD_UP) dy = -step;
+                    if (k == KeyEvent.KEYCODE_DPAD_DOWN) dy = step;
+                    moveCursor(dx, dy);
+                }
+                return true;
             }
-            return true;
+            // OK: activar sonido y tocar donde esta el puntero
+            if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+                if (e.getAction() == KeyEvent.ACTION_UP
+                        && SystemClock.uptimeMillis() - lastPageStart > 1500) {
+                    ensureCursor();
+                    showCursorAt();
+                    runUnmute();
+                    tapAt(customView != null ? customView : web, cx, cy);
+                }
+                return true;
+            }
         }
         return super.dispatchKeyEvent(e);
     }
@@ -202,6 +345,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (web != null) {
             root.removeView(web);
             web.destroy();

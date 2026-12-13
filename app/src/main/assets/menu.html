@@ -30,8 +30,8 @@ var CH = [
   {id:'cl-t13',         n:'T13',          logo:'logos/t13.png',      u:'https://rudo.video/live/t13'},
   {id:'cl-24horas',     n:'24 Horas',     logo:'logos/24horas.png',  u:'https://mdstrm.com/live-stream/57d1a22064f5d85712b20dab'},
   {id:'cl-meganoticias',n:'Meganoticias', logo:'logos/mega.png',     u:'https://rudo.video/live/mega'},
-  {id:'cl-cnnchile',    n:'CNN Chile',    logo:'logos/cnnchile.png', u:'https://www.cnnchile.com/page/en-vivo/'},
-  {id:'cl-chv',         n:'CHV Noticias', logo:'logos/chv.png',      u:'https://rudo.video/live/chvn'}
+  {id:'cl-cnnchile',    n:'CNN Chile',    logo:'logos/cnnchile.png', u:'https://www.cnnchile.com/page/en-vivo/', primary:'yt'},
+  {id:'cl-chv',         n:'CHV Noticias', logo:'logos/chv.png',      u:'https://mdstrm.com/live-stream/6491ced935a5833c47dd7f41'}
 ];
 function q(k){
   var m = location.search.match(new RegExp('[?&]' + k + '=([^&]*)'));
@@ -68,18 +68,29 @@ var toFocus = null;
 CH.forEach(function(c){
   var card = document.createElement('div'); card.className = 'card';
   var a = document.createElement('a');
-  a.className = 'tile' + (c.u === last ? ' last' : '');
-  a.href = c.u;
+  var ytFirst = (c.primary === 'yt');
+  a.className = 'tile' + (!ytFirst && c.u === last ? ' last' : '');
+  if (ytFirst) {
+    a.href = '#';
+    a.onclick = function(){ liveYoutube(c); return false; };
+  } else {
+    a.href = c.u;
+  }
   var img = document.createElement('img');
   img.src = c.logo; img.alt = '';
   img.onerror = function(){ img.style.display = 'none'; };
   var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.n;
   a.appendChild(img); a.appendChild(nm);
   var y = document.createElement('a');
-  y.className = 'yt'; y.href = '#'; y.textContent = 'Ver en YouTube';
-  y.onclick = function(){ liveYoutube(c); return false; };
+  y.className = 'yt';
+  if (ytFirst) {
+    y.href = c.u; y.textContent = 'Sitio oficial';
+  } else {
+    y.href = '#'; y.textContent = 'Ver en YouTube';
+    y.onclick = function(){ liveYoutube(c); return false; };
+  }
   card.appendChild(a); card.appendChild(y); grid.appendChild(card);
-  if (!toFocus || c.u === last) toFocus = a;
+  if (!toFocus || (!ytFirst && c.u === last)) toFocus = a;
 });
 if (toFocus) toFocus.focus();
 </script>
