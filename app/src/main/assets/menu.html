@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Noticias Chile</title>
+<style>
+  body{margin:0;background:#101114;color:#fff;font-family:Arial,Helvetica,sans-serif}
+  h1{margin:0;padding:26px 48px 4px;font-size:40px}
+  #hint{padding:0 48px 6px;font-size:22px;color:#9aa0aa}
+  #msg{padding:0 48px;font-size:24px;color:#ffb4b4;min-height:34px}
+  .grid{display:flex;flex-wrap:wrap;padding:6px 36px}
+  .card{width:33.33%;box-sizing:border-box;padding:12px}
+  .tile{display:block;background:#23262d;border-radius:18px;padding:36px 16px;font-size:34px;font-weight:bold;
+        text-align:center;color:#fff;text-decoration:none;border:6px solid transparent}
+  .tile.last{border-color:#5a5f6a}
+  .yt{display:block;margin-top:10px;background:#1a1c21;border-radius:12px;padding:14px;font-size:22px;
+      text-align:center;color:#c8ccd4;text-decoration:none;border:4px solid transparent}
+  .tile:focus,.yt:focus{outline:none;border-color:#fff;background:#e0242a;color:#fff}
+</style></head><body>
+<h1>Noticias Chile en vivo</h1>
+<div id="hint">OK: elegir canal &nbsp;·&nbsp; Atras o boton de menu: volver a esta lista</div>
+<div id="msg"></div>
+<div class="grid" id="grid"></div>
+<script>
+var WORKER = 'https://noticias-chile.jose-soto-bastias.workers.dev';
+var CH = [
+  {id:'cl-t13',        n:'T13',          u:'https://rudo.video/live/t13'},
+  {id:'cl-24horas',    n:'24 Horas',     u:'https://mdstrm.com/live-stream/57d1a22064f5d85712b20dab'},
+  {id:'cl-meganoticias',n:'Meganoticias',u:'https://rudo.video/live/mega'},
+  {id:'cl-cnnchile',   n:'CNN Chile',    u:'https://www.cnnchile.com/page/en-vivo/'},
+  {id:'cl-chv',        n:'CHV Noticias', u:'https://rudo.video/live/chvn'}
+];
+function q(k){
+  var m = location.search.match(new RegExp('[?&]' + k + '=([^&]*)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+var last = q('last');
+var msg = document.getElementById('msg');
+if (q('err')) msg.textContent = 'No se pudo abrir el canal. Revisa la conexion a internet o prueba otro.';
+
+function liveYoutube(c){
+  msg.style.color = '#cfd3da';
+  msg.textContent = 'Buscando ' + c.n + ' en YouTube...';
+  var x = new XMLHttpRequest();
+  x.open('GET', WORKER + '/api/live/' + c.id);
+  x.onload = function(){
+    var d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}
+    if (d && d.videoId) {
+      location.href = 'https://www.youtube.com/watch?v=' + d.videoId;
+    } else {
+      msg.style.color = '#ffb4b4';
+      msg.textContent = 'No encontre la transmision de ' + c.n + ' en YouTube ahora.';
+    }
+  };
+  x.onerror = function(){
+    msg.style.color = '#ffb4b4';
+    msg.textContent = 'Sin conexion con el servidor.';
+  };
+  x.send();
+}
+
+var grid = document.getElementById('grid');
+var toFocus = null;
+CH.forEach(function(c, i){
+  var card = document.createElement('div'); card.className = 'card';
+  var a = document.createElement('a');
+  a.className = 'tile' + (c.u === last ? ' last' : '');
+  a.href = c.u; a.textContent = c.n;
+  var y = document.createElement('a');
+  y.className = 'yt'; y.href = '#'; y.textContent = 'Ver en YouTube';
+  y.onclick = function(){ liveYoutube(c); return false; };
+  card.appendChild(a); card.appendChild(y); grid.appendChild(card);
+  if (!toFocus || c.u === last) toFocus = a;
+});
+if (toFocus) toFocus.focus();
+</script>
+</body></html>
