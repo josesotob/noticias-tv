@@ -1,0 +1,9 @@
+# Dominios de anuncios que la app no va a cargar. Una direccion por linea.
+# Las lineas que empiezan con # son comentarios.
+# Si un canal deja de reproducir, prueba borrando lineas de aqui.
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+googletagservices.com
+imasdk.googleapis.com
+adservice.google.com

@@ -15,14 +15,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class MainActivity extends Activity {
 
@@ -55,12 +61,20 @@ public class MainActivity extends Activity {
     private String unmuteJs = "";
     private int pageToken = 0;
 
+    // Dominios de anuncios que no se cargan (archivo assets/blocklist.txt)
+    private final List<String> blockedHosts = new ArrayList<String>();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("nc", MODE_PRIVATE);
         unmuteJs = readAsset("unmute.js");
+        String[] lines = readAsset("blocklist.txt").split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String ln = lines[i].trim().toLowerCase();
+            if (ln.length() > 0 && !ln.startsWith("#")) blockedHosts.add(ln);
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -94,6 +108,21 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                try {
+                    String host = req.getUrl().getHost();
+                    if (host != null && isBlocked(host.toLowerCase())) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 404, "Blocked",
+                                Collections.<String, String>emptyMap(),
+                                new ByteArrayInputStream(new byte[0]));
+                    }
+                } catch (Exception ex) {
+                    // si algo falla, se carga normal
+                }
+                return super.shouldInterceptRequest(v, req);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 if (url == null) return true;
@@ -170,6 +199,14 @@ public class MainActivity extends Activity {
         } else {
             loadMenu(null);
         }
+    }
+
+    private boolean isBlocked(String host) {
+        for (int i = 0; i < blockedHosts.size(); i++) {
+            String b = blockedHosts.get(i);
+            if (host.equals(b) || host.endsWith("." + b)) return true;
+        }
+        return false;
     }
 
     private String readAsset(String name) {
