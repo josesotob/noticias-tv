@@ -3,18 +3,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Noticias Chile</title>
 <style>
-  body{margin:0;background:#101114;color:#fff;font-family:Arial,Helvetica,sans-serif}
-  h1{margin:0;padding:26px 48px 4px;font-size:40px}
-  #hint{padding:0 48px 6px;font-size:22px;color:#9aa0aa}
-  #msg{padding:0 48px;font-size:24px;color:#ffb4b4;min-height:34px}
-  .grid{display:flex;flex-wrap:wrap;padding:6px 36px}
-  .card{width:33.33%;box-sizing:border-box;padding:12px}
-  .tile{display:block;background:#23262d;border-radius:18px;padding:36px 16px;font-size:34px;font-weight:bold;
-        text-align:center;color:#fff;text-decoration:none;border:6px solid transparent}
+  html,body{margin:0;height:100%}
+  body{background:#101114;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+  h1{margin:0;padding:22px 48px 2px;font-size:38px}
+  #hint{padding:0 48px 4px;font-size:20px;color:#9aa0aa}
+  #msg{padding:0 48px;font-size:22px;color:#ffb4b4;min-height:30px}
+  .grid{display:flex;flex-wrap:wrap;justify-content:center;padding:4px 30px}
+  .card{width:33.33%;box-sizing:border-box;padding:10px 14px}
+  .tile{display:block;background:#fff;border-radius:20px;padding:14px 10px 10px;text-align:center;
+        color:#222;text-decoration:none;border:8px solid #101114;box-sizing:border-box}
+  .tile img{display:block;margin:0 auto;height:22vh;max-width:90%;object-fit:contain}
+  .tile .nm{display:block;margin-top:6px;font-size:26px;font-weight:bold}
   .tile.last{border-color:#5a5f6a}
-  .yt{display:block;margin-top:10px;background:#1a1c21;border-radius:12px;padding:14px;font-size:22px;
+  .yt{display:block;margin-top:8px;background:#1a1c21;border-radius:12px;padding:12px;font-size:21px;
       text-align:center;color:#c8ccd4;text-decoration:none;border:4px solid transparent}
-  .tile:focus,.yt:focus{outline:none;border-color:#fff;background:#e0242a;color:#fff}
+  .tile:focus{outline:none;border-color:#ffb400;-webkit-transform:scale(1.05);transform:scale(1.05)}
+  .yt:focus{outline:none;border-color:#fff;background:#e0242a;color:#fff}
 </style></head><body>
 <h1>Noticias Chile en vivo</h1>
 <div id="hint">OK: elegir canal &nbsp;·&nbsp; Atras o boton de menu: volver a esta lista</div>
@@ -23,11 +27,11 @@
 <script>
 var WORKER = 'https://noticias-chile.jose-soto-bastias.workers.dev';
 var CH = [
-  {id:'cl-t13',        n:'T13',          u:'https://rudo.video/live/t13'},
-  {id:'cl-24horas',    n:'24 Horas',     u:'https://mdstrm.com/live-stream/57d1a22064f5d85712b20dab'},
-  {id:'cl-meganoticias',n:'Meganoticias',u:'https://rudo.video/live/mega'},
-  {id:'cl-cnnchile',   n:'CNN Chile',    u:'https://www.cnnchile.com/page/en-vivo/'},
-  {id:'cl-chv',        n:'CHV Noticias', u:'https://rudo.video/live/chvn'}
+  {id:'cl-t13',         n:'T13',          logo:'logos/t13.png',      u:'https://rudo.video/live/t13'},
+  {id:'cl-24horas',     n:'24 Horas',     logo:'logos/24horas.png',  u:'https://mdstrm.com/live-stream/57d1a22064f5d85712b20dab'},
+  {id:'cl-meganoticias',n:'Meganoticias', logo:'logos/mega.png',     u:'https://rudo.video/live/mega'},
+  {id:'cl-cnnchile',    n:'CNN Chile',    logo:'logos/cnnchile.png', u:'https://www.cnnchile.com/page/en-vivo/'},
+  {id:'cl-chv',         n:'CHV Noticias', logo:'logos/chv.png',      u:'https://rudo.video/live/chvn'}
 ];
 function q(k){
   var m = location.search.match(new RegExp('[?&]' + k + '=([^&]*)'));
@@ -61,11 +65,16 @@ function liveYoutube(c){
 
 var grid = document.getElementById('grid');
 var toFocus = null;
-CH.forEach(function(c, i){
+CH.forEach(function(c){
   var card = document.createElement('div'); card.className = 'card';
   var a = document.createElement('a');
   a.className = 'tile' + (c.u === last ? ' last' : '');
-  a.href = c.u; a.textContent = c.n;
+  a.href = c.u;
+  var img = document.createElement('img');
+  img.src = c.logo; img.alt = '';
+  img.onerror = function(){ img.style.display = 'none'; };
+  var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.n;
+  a.appendChild(img); a.appendChild(nm);
   var y = document.createElement('a');
   y.className = 'yt'; y.href = '#'; y.textContent = 'Ver en YouTube';
   y.onclick = function(){ liveYoutube(c); return false; };
