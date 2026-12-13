@@ -18,14 +18,34 @@
     return false;
   }
 
+  function visible(el) {
+    return !!(el.offsetWidth || el.offsetHeight || (el.getClientRects && el.getClientRects().length));
+  }
+
   function un(d) {
     try {
       var m = d.querySelectorAll('video,audio');
+      var anyPaused = false;
       for (var i = 0; i < m.length; i++) {
         try {
           m[i].muted = false;
           if (m[i].volume === 0) m[i].volume = 1;
+          if (m[i].paused) {
+            anyPaused = true;
+            var pr = m[i].play();
+            if (pr && pr.catch) pr.catch(function () {});
+          }
         } catch (e) {}
+      }
+      // Si el reproductor sigue esperando "Play", apretar su boton grande
+      if (anyPaused) {
+        var bp = d.querySelectorAll('.vjs-big-play-button,[class*="big-play"]');
+        for (var b = 0; b < bp.length; b++) {
+          if (visible(bp[b])) {
+            bp[b].click();
+            break;
+          }
+        }
       }
       var all = d.querySelectorAll('button,div,span,a,i,svg');
       for (var k = 0; k < all.length; k++) {

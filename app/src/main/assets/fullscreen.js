@@ -1,12 +1,29 @@
 (function () {
   if (window.__ncFs) return;
-  var v = document.querySelector('video');
-  if (!v) return;
+
+  // Elegir el video mas grande de la pagina (el principal, no las miniaturas)
+  var vids = document.querySelectorAll('video');
+  var v = null;
+  var best = -1;
+  for (var i = 0; i < vids.length; i++) {
+    var r = vids[i].getBoundingClientRect();
+    var a = r.width * r.height;
+    if (a >= best) {
+      best = a;
+      v = vids[i];
+    }
+  }
+
   var box = null;
-  if (v.closest) {
+  if (v && v.closest) {
     box = v.closest('.video-js') || v.closest('[class*="rudo-wrapper"]');
   }
-  if (!box) box = v.parentElement;
+  if (!box) {
+    box = document.querySelector('.video-js') ||
+          document.querySelector('[class*="rudo-wrapper"]') ||
+          document.getElementById('afterPlayer');
+  }
+  if (!box && v) box = v.parentElement;
   if (!box) return;
   window.__ncFs = true;
 

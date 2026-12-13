@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -61,6 +62,8 @@ public class MainActivity extends Activity {
     private String unmuteJs = "";
     private String fullscreenJs = "";
     private int pageToken = 0;
+    private int autoTaps = 0;
+    private boolean confirming = false;
 
     // Dominios de anuncios que no se cargan (archivo assets/blocklist.txt)
     private final List<String> blockedHosts = new ArrayList<String>();
@@ -148,6 +151,8 @@ public class MainActivity extends Activity {
                 super.onPageStarted(v, url, favicon);
                 lastPageStart = SystemClock.uptimeMillis();
                 pageToken++;
+                autoTaps = 0;
+                confirming = false;
                 String ph = null;
                 try {
                     ph = Uri.parse(url).getHost();
@@ -180,6 +185,16 @@ public class MainActivity extends Activity {
                             if (tok == pageToken && !onMenu) runUnmute();
                         }
                     }, delays[i]);
+                }
+                // Si el video sigue pausado (esperando Play), tocar el centro de la pantalla
+                int[] tapDelays = {2000, 3500, 5500, 9000, 14000, 20000, 30000};
+                for (int t = 0; t < tapDelays.length; t++) {
+                    handler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (tok == pageToken && !onMenu && customView == null) autoStartIfPaused();
+                        }
+                    }, tapDelays[t]);
                 }
                 // En la pagina de Chilevision: mostrar solo el reproductor, a pantalla completa
                 if (pageHost.equals("chilevision.cl") || pageHost.endsWith(".chilevision.cl")) {
@@ -263,6 +278,49 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private static final String CHECK_JS =
+            "(function(){var v=document.querySelectorAll('video');"
+            + "for(var i=0;i<v.length;i++){if(!v[i].paused)return 'playing';}"
+            + "return v.length?'paused':'none';})()";
+
+    private void checkPaused(final Runnable ifPaused) {
+        web.evaluateJavascript(CHECK_JS, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                if (value != null && value.contains("paused") && !onMenu && customView == null) {
+                    ifPaused.run();
+                }
+            }
+        });
+    }
+
+    // Si el video esta pausado: confirmar dos veces (con 0,8 s de diferencia) y recien ahi tocar.
+    // Si un toque lo dejara pausado por error, la siguiente revision lo vuelve a arrancar.
+    private void autoStartIfPaused() {
+        if (autoTaps >= 4 || web == null || confirming) return;
+        final int tok = pageToken;
+        checkPaused(new Runnable() {
+            @Override
+            public void run() {
+                confirming = true;
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        confirming = false;
+                        if (tok != pageToken) return;
+                        checkPaused(new Runnable() {
+                            @Override
+                            public void run() {
+                                autoTaps++;
+                                tapAt(web, web.getWidth() / 2f, web.getHeight() / 2f);
+                            }
+                        });
+                    }
+                }, 800);
+            }
+        });
     }
 
     private void runUnmute() {
