@@ -4,20 +4,20 @@
 <title>Noticias Chile</title>
 <style>
   html,body{margin:0;height:100%}
-  body{background:#101114;color:#fff;font-family:Arial,Helvetica,sans-serif}
-  h1{margin:0;padding:2vh 4vw 0;font-size:5vh}
+  body{background:#101114;color:#fff;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
+  h1{margin:0;padding:3vh 4vw 0;font-size:5vh}
   #hint{padding:0 4vw;font-size:2.6vh;color:#9aa0aa}
   #msg{padding:0 4vw;font-size:2.8vh;color:#ffb4b4;min-height:3.6vh}
-  .grid{display:flex;flex-wrap:wrap;justify-content:center;padding:0 2vw 3vh}
-  .card{width:33.33%;box-sizing:border-box;padding:0.8vh 1vw}
-  .tile{display:block;background:#fff;border-radius:2vh;padding:1.2vh 1vh 0.8vh;text-align:center;
-        color:#222;text-decoration:none;border:0.9vh solid #101114;box-sizing:border-box}
-  .tile img{display:block;margin:0 auto;height:15vh;max-width:90%;object-fit:contain}
-  .tile .nm{display:block;margin-top:0.5vh;font-size:3.4vh;font-weight:bold}
-  .tile.last{border-color:#5a5f6a}
-  .yt{display:block;margin-top:0.8vh;background:#1a1c21;border-radius:1.2vh;padding:1.2vh;font-size:2.8vh;
+  .grid{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;padding:0 2vw 2vh}
+  .card{box-sizing:border-box;padding:1vh 1.2vw;text-align:center}
+  .tile{display:block;color:#fff;text-decoration:none;padding:1.2vh;border-radius:3vh;
+        border:0.8vh solid transparent;box-sizing:border-box}
+  .tile img{display:block;margin:0 auto;width:100%;max-width:40vh;height:auto}
+  .tile .nm{display:block;margin-top:1.2vh;font-size:3.6vh;font-weight:bold}
+  .tile.last{border-color:#3a3f4a}
+  .yt{display:block;margin:1.6vh auto 0;max-width:40vh;background:#1a1c21;border-radius:1.2vh;padding:1.2vh;font-size:2.8vh;
       text-align:center;color:#c8ccd4;text-decoration:none;border:0.5vh solid transparent}
-  .tile:focus{outline:none;border-color:#ffb400}
+  .tile:focus{outline:none;border-color:#ffb400;background:rgba(255,255,255,0.08);-webkit-transform:scale(1.03);transform:scale(1.03)}
   .yt:focus{outline:none;border-color:#fff;background:#e0242a;color:#fff}
 </style></head><body>
 <h1>Noticias Chile en vivo</h1>
@@ -30,8 +30,7 @@ var CH = [
   {id:'cl-t13',         n:'T13',          logo:'logos/t13.png',      u:'https://rudo.video/live/t13'},
   {id:'cl-24horas',     n:'24 Horas',     logo:'logos/24horas.png',  u:'https://mdstrm.com/live-stream/57d1a22064f5d85712b20dab'},
   {id:'cl-meganoticias',n:'Meganoticias', logo:'logos/mega.png',     u:'https://rudo.video/live/mega'},
-  {id:'cl-cnnchile',    n:'CNN Chile',    logo:'logos/cnnchile.png', u:'https://www.cnnchile.com/page/en-vivo/', primary:'yt'},
-  {id:'cl-chv',         n:'CHV Noticias', logo:'logos/chv.png',      u:'https://mdstrm.com/live-stream/6491ced935a5833c47dd7f41'}
+  {id:'cl-chv',         n:'CHV Noticias', logo:'logos/chv.png',      u:'https://www.chilevision.cl/noticias/senal-online/'}
 ];
 function q(k){
   var m = location.search.match(new RegExp('[?&]' + k + '=([^&]*)'));
@@ -67,6 +66,7 @@ var grid = document.getElementById('grid');
 var toFocus = null;
 CH.forEach(function(c){
   var card = document.createElement('div'); card.className = 'card';
+  card.style.width = Math.max(25, 100 / CH.length) + '%';
   var a = document.createElement('a');
   var ytFirst = (c.primary === 'yt');
   a.className = 'tile' + (!ytFirst && c.u === last ? ' last' : '');
